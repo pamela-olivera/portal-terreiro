@@ -458,45 +458,121 @@ async function telaPlanejamentos() {
     </div>`;
 }
 
+
 /* ESCALAS */
 async function telaEscalas() {
-  document.getElementById("content").innerHTML = `
-    <h1>Escalas</h1>
-    <p class="description">Consulta das equipes conforme as permissões do seu perfil.</p>
-    <div class="panel">
-      <label for="scaleId">Identificador da versão da escala</label>
-      <input id="scaleId" placeholder="Informe o UUID da versão">
-      <button class="primary" id="loadScale">Consultar equipes</button>
-      <div id="scaleResult" style="margin-top:16px"></div>
-    </div>`;
+  const content = document.getElementById("content");
 
-  document.getElementById("loadScale").onclick = async () => {
-    const id = document.getElementById("scaleId").value.trim();
+  content.innerHTML = `
+    <h1>Escalas</h1>
+    <p class="description">Consulta, acompanhamento e gestão das escalas.</p>
+
+    <div class="panel">
+      <h2>Versões disponíveis</h2>
+      <label for="scalePlanning">Filtrar por planejamento</label>
+      <select id="scalePlanning">
+        <option value="">Todos os planejamentos</option>
+      </select>
+      <div id="scaleList" style="margin-top:16px">
+        Carregando versões...
+      </div>
+    </div>
+
+    <div class="panel hidden" id="scaleDetails">
+      <h2>Equipes da escala</h2>
+      <div id="scaleResult"></div>
+    </div>
+  `;
+
+  const filtro = document.getElementById("scalePlanning");
+  const lista = document.getElementById("scaleList");
+
+  async function carregarVersoes() {
+    try {
+      const {data, error} = await db.rpc("consultar_versoes_escala", {
+        p_planejamento_id: filtro.value || null
+      });
+
+      if(error) throw error;
+
+      const versoes = data || [];
+
+      const planejamentos = [...new Map(
+        versoes.map(v => [
+          v.planejamento_id,
+          v.nome_planejamento
+        ])
+      )];
+
+      const selecionado = filtro.value;
+
+      filtro.innerHTML =
+        '<option value="">Todos os planejamentos</option>' +
+        planejamentos.map(([id,nome]) => `
+          <option value="${escapar(id)}">
+            ${escapar(nome)}
+          </option>
+        `).join("");
+
+      filtro.value = selecionado;
+
+      if(!versoes.length) {
+        lista.innerHTML =
+          '<p class="muted">Nenhuma versão de escala encontrada.</p>';
+        return;
+      }
+
+      lista.innerHTML = tabela([
+        {label:"Planejamento",value:r=>r.nome_planejamento},
+        {label:"Versão",value:r=>r.numero_versao},
+        {label:"Status",value:r=>r.status_versao},
+        {label:"Criação",value:r=>formatarData(r.criada_em)},
+        {label:"Aprovação",value:r=>formatarData(r.aprovada_em)},
+        {
+          label:"Ação",
+          value:r=>`<button class="secondary" data-versao="${escapar(r.versao_id)}">Consultar</button>`
+        }
+      ],versoes);
+
+      lista.querySelectorAll("[data-versao]").forEach(botao => {
+        botao.onclick = () => carregarEquipes(botao.dataset.versao);
+      });
+
+    } catch(e) {
+      mostrarMensagem(lista,e.message,"error");
+    }
+  }
+
+  async function carregarEquipes(versaoId) {
+    const painel = document.getElementById("scaleDetails");
     const resultado = document.getElementById("scaleResult");
 
-    if(!id) {
-      mostrarMensagem(resultado,"Informe o identificador da versão.","error");
-      return;
-    }
+    painel.classList.remove("hidden");
+    resultado.textContent = "Carregando equipes...";
 
     try {
-      const dados = await chamarRPC("consultar_equipes_escala",{
-        p_versao_id:id
+      const dados = await chamarRPC("consultar_equipes_escala", {
+        p_versao_id: versaoId
       });
 
       resultado.innerHTML = tabela([
-        {label:"Gira",value:r=>formatarData(r.data_prevista)},
+        {label:"Data",value:r=>formatarData(r.data_prevista)},
+        {label:"Gira",value:r=>r.nome_planejamento},
         {label:"Fase",value:r=>r.fase},
         {label:"Integrante",value:r=>r.nome_integrante},
-        {label:"Classificação",value:r=>r.classificacao},
-        {label:"Versão",value:r=>r.numero_versao},
-        {label:"Status",value:r=>r.status_versao}
+        {label:"Classificação",value:r=>r.classificacao}
       ],dados);
+
     } catch(e) {
       mostrarMensagem(resultado,e.message,"error");
     }
-  };
+  }
+
+  filtro.onchange = carregarVersoes;
+
+  await carregarVersoes();
 }
+
 
 /* APROVAÇÕES */
 async function telaAprovacoes() {
