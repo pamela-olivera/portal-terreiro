@@ -8,25 +8,32 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root {
-  --bg:#f4f1eb; --panel:#fff; --ink:#29251f; --muted:#777064;
-  --primary:#66502f; --primary2:#80663e; --line:#e6dfd3;
-  --danger:#a33d36; --ok:#39734d;
+  --bg:#f4f1eb;
+  --panel:#fff;
+  --ink:#29251f;
+  --muted:#777064;
+  --primary:#66502f;
+  --primary2:#80663e;
+  --line:#e6dfd3;
+  --danger:#a33d36;
+  --ok:#39734d;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px Arial,sans-serif}
-button,input{font:inherit}
+button,input,select{font:inherit}
 button{cursor:pointer}
 .hidden{display:none!important}
-#login{min-height:100vh;display:grid;place-items:center;padding:20px}
-.login-card{width:min(420px,100%);background:white;padding:32px;border-radius:16px;box-shadow:0 8px 30px #0001}
+#login,#recovery{min-height:100vh;display:grid;place-items:center;padding:20px}
+.login-card{width:min(430px,100%);background:white;padding:32px;border-radius:16px;box-shadow:0 8px 30px #0001}
 .brand{font-size:25px;font-weight:700;color:var(--primary);margin-bottom:8px}
 .subtitle{color:var(--muted);margin-bottom:24px}
-input{width:100%;padding:13px;border:1px solid var(--line);border-radius:8px;margin:7px 0 15px}
+label{display:block;font-weight:600;margin-top:12px}
+input,select{width:100%;padding:13px;border:1px solid var(--line);border-radius:8px;margin:7px 0 15px;background:white}
 button.primary{background:var(--primary);color:white;border:0;border-radius:8px;padding:12px 18px}
 button.primary:hover{background:var(--primary2)}
 button.secondary{background:white;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
 button:disabled{opacity:.5;cursor:not-allowed}
-#app{min-height:100vh}
+.link-button{border:0;background:none;color:var(--primary);text-decoration:underline;padding:8px 0}
 header{background:var(--primary);color:white;padding:17px 24px;display:flex;align-items:center;justify-content:space-between;gap:15px}
 header strong{font-size:19px}
 .user-info{font-size:13px;text-align:right}
@@ -47,10 +54,10 @@ th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--line);font-
 th{color:var(--muted);font-weight:600}
 .table-wrap{overflow:auto}
 .muted{color:var(--muted)}
-.message{padding:12px;border-radius:8px;background:#f7f2e8;margin:12px 0}
+.message{padding:12px;border-radius:8px;background:#f7f2e8;margin:12px 0;overflow-wrap:anywhere}
 .error{background:#fae9e7;color:var(--danger)}
 .success{background:#eaf4ed;color:var(--ok)}
-#mobileMenu{display:none}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
 @media(max-width:760px){
  .layout{grid-template-columns:1fr}
  aside{border-right:0;border-bottom:1px solid var(--line);padding:8px}
@@ -59,27 +66,11 @@ th{color:var(--muted);font-weight:600}
  main{padding:18px}
  header{padding:14px}
  .user-info{font-size:11px}
+ .login-card{padding:24px}
 }
 </style>
 </head>
 <body>
-
-<section id="recovery" class="hidden">
-  <div class="login-card">
-    <div class="brand">Portal do Terreiro</div>
-    <div class="subtitle">Defina sua nova senha</div>
-    <form id="recoveryForm">
-      <label for="newPassword">Nova senha</label>
-      <input id="newPassword" type="password" minlength="8" required>
-      <label for="confirmPassword">Confirme a nova senha</label>
-      <input id="confirmPassword" type="password" minlength="8" required>
-      <button class="primary" style="width:100%" type="submit">
-        Salvar nova senha
-      </button>
-    </form>
-    <div id="recoveryMessage" class="message hidden"></div>
-  </div>
-</section>
 
 <section id="login">
   <div class="login-card">
@@ -92,7 +83,23 @@ th{color:var(--muted);font-weight:600}
       <input id="password" type="password" autocomplete="current-password" required>
       <button class="primary" style="width:100%" type="submit">Entrar</button>
     </form>
+    <button class="link-button" id="forgotPassword">Esqueci minha senha</button>
     <div id="loginMessage" class="message hidden"></div>
+  </div>
+</section>
+
+<section id="recovery" class="hidden">
+  <div class="login-card">
+    <div class="brand">Portal do Terreiro</div>
+    <div class="subtitle">Defina sua nova senha</div>
+    <form id="recoveryForm">
+      <label for="newPassword">Nova senha</label>
+      <input id="newPassword" type="password" minlength="8" autocomplete="new-password" required>
+      <label for="confirmPassword">Confirme a nova senha</label>
+      <input id="confirmPassword" type="password" minlength="8" autocomplete="new-password" required>
+      <button class="primary" style="width:100%" type="submit">Salvar nova senha</button>
+    </form>
+    <div id="recoveryMessage" class="message hidden"></div>
   </div>
 </section>
 
@@ -105,7 +112,6 @@ th{color:var(--muted);font-weight:600}
       <button class="secondary" id="logout" style="margin-top:7px">Sair</button>
     </div>
   </header>
-
   <div class="layout">
     <aside><nav id="menu"></nav></aside>
     <main>
@@ -116,47 +122,161 @@ th{color:var(--muted);font-weight:600}
 </section>
 
 <script>
+/* CONFIGURAÇÃO DO SUPABASE */
 const SUPABASE_URL = "https://xgakozwkkfeujzbnqfyc.supabase.co";
+
+/* MANTENHA AQUI SUA CHAVE PÚBLICA */
 const SUPABASE_PUBLIC_KEY = "sb_publishable_x5MR2TOyOnxdAAHMWaMFnQ_kSURDgfz";
 
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLIC_KEY);
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_PUBLIC_KEY
+);
 
 let perfil = null;
-let notificacoes = [];
+let telaAtual = "inicio";
+let sessaoRecuperacao = false;
 
 const telas = {
-  inicio: {titulo:"Painel inicial", perfis:["adm","dirigencia","integrante"]},
-  integrantes: {titulo:"Integrantes", perfis:["adm","dirigencia","integrante"]},
-  giras: {titulo:"Giras", perfis:["adm","dirigencia","integrante"]},
-  planejamentos: {titulo:"Planejamentos", perfis:["adm","dirigencia"]},
-  escalas: {titulo:"Escalas", perfis:["adm","dirigencia","integrante"]},
-  aprovacoes: {titulo:"Aprovações", perfis:["adm","dirigencia"]},
-  notificacoes: {titulo:"Notificações", perfis:["adm","dirigencia","integrante"]},
-  usuarios: {titulo:"Usuários e acessos", perfis:["adm"]}
+  inicio: {
+    titulo:"Painel inicial",
+    perfis:["adm","dirigencia","integrante"]
+  },
+  integrantes: {
+    titulo:"Integrantes",
+    perfis:["adm","dirigencia","integrante"]
+  },
+  giras: {
+    titulo:"Giras",
+    perfis:["adm","dirigencia","integrante"]
+  },
+  planejamentos: {
+    titulo:"Planejamentos",
+    perfis:["adm","dirigencia"]
+  },
+  escalas: {
+    titulo:"Escalas",
+    perfis:["adm","dirigencia","integrante"]
+  },
+  aprovacoes: {
+    titulo:"Aprovações",
+    perfis:["adm","dirigencia"]
+  },
+  notificacoes: {
+    titulo:"Notificações",
+    perfis:["adm","dirigencia","integrante"]
+  },
+  usuarios: {
+    titulo:"Usuários e acessos",
+    perfis:["adm"]
+  }
 };
 
-function mostrarMensagem(elemento, texto, tipo="") {
+function escapar(valor) {
+  return String(valor ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  })[c]);
+}
+
+function mostrarMensagem(elemento,texto,tipo="") {
   elemento.textContent = texto;
   elemento.className = "message " + tipo;
   elemento.classList.remove("hidden");
 }
 
 function nomePerfil(valor) {
-  return ({adm:"Administrador",dirigencia:"Dirigência",integrante:"Integrante"})[valor] || valor;
+  return ({
+    adm:"Administrador",
+    dirigencia:"Dirigência",
+    integrante:"Integrante"
+  })[valor] || valor;
 }
 
-async function carregarPerfil() {
-  const {data,error} = await db.rpc("meu_perfil_portal");
+function formatarData(valor) {
+  if(!valor) return "—";
+  const d = new Date(
+    String(valor).length === 10
+      ? valor + "T12:00:00"
+      : valor
+  );
+  return isNaN(d.getTime())
+    ? escapar(valor)
+    : d.toLocaleDateString("pt-BR");
+}
+
+function tabela(colunas,linhas) {
+  if(!linhas || !linhas.length) {
+    return '<p class="muted">Nenhum registro encontrado.</p>';
+  }
+
+  return `
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>${colunas.map(c=>`<th>${escapar(c.label)}</th>`).join("")}</tr>
+        </thead>
+        <tbody>
+          ${linhas.map(l=>`
+            <tr>
+              ${colunas.map(c=>`<td>${escapar(c.value(l))}</td>`).join("")}
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+/* CHAMADA PADRONIZADA DAS FUNÇÕES DO BANCO */
+async function chamarRPC(nome,parametros={}) {
+  const {data,error} = await db.rpc(nome,parametros);
   if(error) throw error;
+  return data;
+}
+
+/* IDENTIFICA O USUÁRIO E SEU PERFIL */
+async function carregarPerfil() {
+  const data = await chamarRPC("meu_perfil_portal");
+
+  if(!data || !data.perfil) {
+    throw new Error("Não foi possível identificar seu perfil.");
+  }
+
+  if(data.ativo !== true) {
+    throw new Error("Usuário inativo. Procure a administração.");
+  }
+
   perfil = data;
 }
 
-function montarMenu(telaInicial="inicio") {
+/* ABERTURA DO PORTAL */
+async function iniciarAplicacao() {
+  await carregarPerfil();
+
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("recovery").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+
+  document.getElementById("userName").textContent =
+    perfil.nome_exibicao || "Usuário";
+
+  document.getElementById("userRole").textContent =
+    nomePerfil(perfil.perfil);
+
+  montarMenu();
+}
+
+/* MENU CONTROLADO PELO PERFIL */
+function montarMenu() {
   const menu = document.getElementById("menu");
   menu.innerHTML = "";
 
   Object.entries(telas).forEach(([id,tela]) => {
     if(!tela.perfis.includes(perfil.perfil)) return;
+
     const botao = document.createElement("button");
     botao.textContent = tela.titulo;
     botao.dataset.tela = id;
@@ -164,295 +284,474 @@ function montarMenu(telaInicial="inicio") {
     menu.appendChild(botao);
   });
 
-  abrirTela(telaInicial);
+  abrirTela("inicio");
 }
 
 function ativarMenu(id) {
   document.querySelectorAll("#menu button").forEach(b => {
-    b.classList.toggle("active", b.dataset.tela === id);
+    b.classList.toggle("active",b.dataset.tela === id);
   });
 }
 
+/* NAVEGAÇÃO */
 async function abrirTela(id) {
   const tela = telas[id];
+
   if(!tela || !tela.perfis.includes(perfil.perfil)) return;
 
+  telaAtual = id;
   ativarMenu(id);
-  const content = document.getElementById("content");
-  content.innerHTML = `<h1>${tela.titulo}</h1><p class="description">Portal de gestão do Terreiro</p><div class="message">Carregando informações...</div>`;
+
+  document.getElementById("content").innerHTML = `
+    <h1>${escapar(tela.titulo)}</h1>
+    <p class="description">Carregando informações...</p>`;
 
   try {
     if(id==="inicio") await telaInicio();
-    else if(id==="notificacoes") await telaNotificacoes();
-    else if(id==="aprovacoes") await telaAprovacoes();
-    else if(id==="integrantes") await telaIntegrantes();
-    else if(id==="giras") await telaGiras();
-    else if(id==="planejamentos") await telaPlanejamentos();
-    else if(id==="escalas") await telaEscalas();
-    else if(id==="usuarios") await telaUsuarios();
+    if(id==="integrantes") await telaIntegrantes();
+    if(id==="giras") await telaGiras();
+    if(id==="planejamentos") await telaPlanejamentos();
+    if(id==="escalas") await telaEscalas();
+    if(id==="aprovacoes") await telaAprovacoes();
+    if(id==="notificacoes") await telaNotificacoes();
+    if(id==="usuarios") await telaUsuarios();
   } catch(e) {
-    content.innerHTML = `<h1>${tela.titulo}</h1><div class="message error">${escapar(e.message || "Não foi possível carregar os dados.")}</div>`;
+    document.getElementById("content").innerHTML = `
+      <h1>${escapar(tela.titulo)}</h1>
+      <div class="message error">${escapar(e.message || "Erro ao consultar os dados.")}</div>`;
   }
 }
 
-async function chamarRPC(nome, parametros={}) {
-  const {data,error} = await db.rpc(nome,parametros);
-  if(error) throw error;
-  return data;
-}
-
-function escapar(valor) {
-  return String(valor ?? "").replace(/[&<>"']/g, c => ({
-    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
-  })[c]);
-}
-
-function formatarData(valor) {
-  if(!valor) return "—";
-  const d = new Date(valor + (String(valor).length===10 ? "T12:00:00" : ""));
-  return isNaN(d) ? escapar(valor) : d.toLocaleDateString("pt-BR");
-}
-
-function tabela(colunas, linhas) {
-  if(!linhas || !linhas.length) return '<p class="muted">Nenhum registro encontrado.</p>';
-  return `<div class="table-wrap"><table><thead><tr>${colunas.map(c=>`<th>${c.label}</th>`).join("")}</tr></thead><tbody>${
-    linhas.map(l=>`<tr>${colunas.map(c=>`<td>${escapar(c.value(l))}</td>`).join("")}</tr>`).join("")
-  }</tbody></table></div>`;
-}
-
+/* PAINEL INICIAL */
 async function telaInicio() {
   const content = document.getElementById("content");
-  let painel = null;
-  if(perfil.perfil!=="integrante") {
-    painel = await chamarRPC("consultar_painel_administrativo");
+
+  let painelHTML = "";
+
+  if(perfil.perfil !== "integrante") {
+    const dados = await chamarRPC("consultar_painel_administrativo");
+    const p = Array.isArray(dados) ? dados[0] : dados;
+
+    if(p) {
+      const indicadores = [
+        ["Total de integrantes",p.total_integrantes],
+        ["Integrantes ativos",p.integrantes_ativos],
+        ["Integrantes inativos",p.integrantes_inativos],
+        ["Total de giras",p.total_giras],
+        ["Planejamentos",p.total_planejamentos],
+        ["Escalas",p.total_escalas],
+        ["Solicitações pendentes",p.solicitacoes_pendentes]
+      ];
+
+      painelHTML = `
+        <div class="cards">
+          ${indicadores.map(([nome,valor])=>`
+            <div class="card">
+              <div class="muted">${escapar(nome)}</div>
+              <div class="number">${escapar(valor ?? 0)}</div>
+            </div>
+          `).join("")}
+        </div>`;
+    }
   }
 
   const avisos = await chamarRPC("consultar_notificacoes_portal");
-  notificacoes = Array.isArray(avisos) ? avisos : [];
-
-  let cards = "";
-  if(painel) {
-    const p = Array.isArray(painel) ? painel[0] : painel;
-    cards = `<div class="cards">${Object.entries(p || {}).map(([k,v])=>
-      `<div class="card"><div class="muted">${escapar(k.replaceAll("_"," "))}</div><div class="number">${escapar(v)}</div></div>`
-    ).join("")}</div>`;
-  } else {
-    cards = `<div class="cards"><div class="card"><div class="muted">Seu acesso</div><div class="number">Integrante</div></div></div>`;
-  }
 
   content.innerHTML = `
     <h1>Olá, ${escapar(perfil.nome_exibicao || "usuário")}!</h1>
     <p class="description">Bem-vindo(a) ao Portal do Terreiro.</p>
-    ${cards}
-    <div class="panel"><h2>Notificações recentes</h2>
-      ${notificacoes.length ? tabela([
-        {label:"Mensagem",value:r=>r.titulo || r.mensagem || r.tipo || "Notificação"},
-        {label:"Data",value:r=>formatarData(r.created_at)},
-        {label:"Status",value:r=>r.lida ? "Lida" : "Não lida"}
-      ],notificacoes.slice(0,5)) : '<p class="muted">Você não possui notificações.</p>'}
-    </div>`;
-}
-
-async function telaNotificacoes() {
-  notificacoes = await chamarRPC("consultar_notificacoes_portal") || [];
-  const content = document.getElementById("content");
-  content.innerHTML = `<h1>Notificações</h1>
-    <p class="description">Avisos e atualizações relacionados ao seu acesso.</p>
+    ${painelHTML}
     <div class="panel">
-      <button class="secondary" id="readAll">Marcar todas como lidas</button>
-      <div style="margin-top:15px">${tabela([
-        {label:"Notificação",value:r=>r.titulo || r.mensagem || r.tipo || "Aviso"},
-        {label:"Data",value:r=>formatarData(r.created_at)},
-        {label:"Status",value:r=>r.lida ? "Lida" : "Não lida"}
-      ],notificacoes)}</div>
+      <h2>Notificações recentes</h2>
+      ${tabela([
+        {
+          label:"Notificação",
+          value:r=>r.titulo || r.mensagem || r.origem || "Aviso"
+        },
+        {
+          label:"Data",
+          value:r=>formatarData(r.criada_em)
+        },
+        {
+          label:"Status",
+          value:r=>r.lida ? "Lida" : "Não lida"
+        }
+      ],(avisos || []).slice(0,5))}
     </div>`;
-  document.getElementById("readAll").onclick = async () => {
-    await chamarRPC("marcar_todas_notificacoes_lidas");
-    await telaNotificacoes();
-  };
 }
 
-async function telaAprovacoes() {
-  const dados = await chamarRPC("consultar_solicitacoes_aprovacao",{p_status:"pendente"});
-  const content = document.getElementById("content");
-  content.innerHTML = `<h1>Aprovações</h1>
-    <p class="description">Solicitações aguardando análise.</p>
-    <div class="panel">${tabela([
-      {label:"Operação",value:r=>r.codigo_operacao},
-      {label:"Solicitante",value:r=>r.solicitante_nome || r.solicitada_por_nome || "—"},
-      {label:"Entidade",value:r=>r.entidade},
-      {label:"Data",value:r=>formatarData(r.created_at)},
-      {label:"Status",value:r=>r.status}
-    ],dados)}</div>`;
-}
-
+/* INTEGRANTES */
 async function telaIntegrantes() {
   const dados = await chamarRPC("consultar_integrantes",{
-    p_busca:"",p_status:"todos",p_classificacao:"todas"
+    p_busca:null,
+    p_status:"todos",
+    p_classificacao:"todas"
   });
-  document.getElementById("content").innerHTML = `<h1>Integrantes</h1>
+
+  document.getElementById("content").innerHTML = `
+    <h1>Integrantes</h1>
     <p class="description">Consulta de integrantes autorizada pelo seu perfil.</p>
-    <div class="panel">${tabela([
-      {label:"Nome",value:r=>r.nome},
-      {label:"Nome de exibição",value:r=>r.nome_exibicao},
-      {label:"Classificação",value:r=>r.classificacao},
-      {label:"Status",value:r=>r.status}
-    ],dados)}</div>`;
+    <div class="panel">
+      ${tabela([
+        {label:"Nome",value:r=>r.nome_completo},
+        {label:"Nome de exibição",value:r=>r.nome_exibicao},
+        {label:"Classificação",value:r=>r.classificacao_nome},
+        {label:"Status",value:r=>r.status},
+        {label:"Ingresso",value:r=>formatarData(r.data_ingresso)}
+      ],dados)}
+    </div>`;
 }
 
+/* GIRAS */
 async function telaGiras() {
   const hoje = new Date();
-  const inicio = new Date(hoje.getFullYear(),hoje.getMonth()-6,1).toISOString().slice(0,10);
-  const fim = new Date(hoje.getFullYear(),hoje.getMonth()+12,0).toISOString().slice(0,10);
+
+  const inicio = new Date(
+    hoje.getFullYear(),
+    hoje.getMonth()-6,
+    1
+  ).toISOString().slice(0,10);
+
+  const fim = new Date(
+    hoje.getFullYear(),
+    hoje.getMonth()+12,
+    0
+  ).toISOString().slice(0,10);
+
   const dados = await chamarRPC("consultar_giras",{
-    p_data_inicio:inicio,p_data_fim:fim,p_status:null
+    p_data_inicio:inicio,
+    p_data_fim:fim,
+    p_status:"todas"
   });
-  document.getElementById("content").innerHTML = `<h1>Giras</h1>
+
+  document.getElementById("content").innerHTML = `
+    <h1>Giras</h1>
     <p class="description">Consulta da agenda de giras.</p>
-    <div class="panel">${tabela([
-      {label:"Data",value:r=>formatarData(r.data_gira)},
-      {label:"Tipo",value:r=>r.tipo_gira || r.tipo_nome},
-      {label:"Descrição",value:r=>r.descricao},
-      {label:"Status",value:r=>r.status}
-    ],dados)}</div>`;
+    <div class="panel">
+      ${tabela([
+        {label:"Data",value:r=>formatarData(r.data_gira)},
+        {label:"Tipo",value:r=>r.tipo_gira},
+        {label:"Descrição",value:r=>r.descricao},
+        {label:"Status",value:r=>r.status}
+      ],dados)}
+    </div>`;
 }
 
+/* PLANEJAMENTOS */
 async function telaPlanejamentos() {
-  const dados = await chamarRPC("consultar_planejamentos",{p_planejamento_id:null});
-  document.getElementById("content").innerHTML = `<h1>Planejamentos</h1>
+  const dados = await chamarRPC("consultar_planejamentos",{
+    p_planejamento_id:null
+  });
+
+  document.getElementById("content").innerHTML = `
+    <h1>Planejamentos</h1>
     <p class="description">Simulações e planejamentos de escalas.</p>
-    <div class="panel">${tabela([
-      {label:"Planejamento",value:r=>r.nome},
-      {label:"Status",value:r=>r.status},
-      {label:"Tipo",value:r=>r.tipo},
-      {label:"Giras",value:r=>r.quantidade_giras}
-    ],dados)}</div>`;
+    <div class="panel">
+      ${tabela([
+        {label:"Planejamento",value:r=>r.nome_planejamento},
+        {label:"Tipo",value:r=>r.tipo_planejamento},
+        {label:"Status",value:r=>r.status_planejamento},
+        {label:"Sequência",value:r=>r.sequencia ?? "—"},
+        {label:"Data prevista",value:r=>formatarData(r.data_prevista)},
+        {label:"Tipo de gira",value:r=>r.nome_tipo_gira}
+      ],dados)}
+    </div>`;
 }
 
+/* ESCALAS */
 async function telaEscalas() {
   document.getElementById("content").innerHTML = `
     <h1>Escalas</h1>
     <p class="description">Consulta das equipes conforme as permissões do seu perfil.</p>
     <div class="panel">
       <label for="scaleId">Identificador da versão da escala</label>
-      <input id="scaleId" placeholder="UUID da versão da escala">
+      <input id="scaleId" placeholder="Informe o UUID da versão">
       <button class="primary" id="loadScale">Consultar equipes</button>
       <div id="scaleResult" style="margin-top:16px"></div>
     </div>`;
+
   document.getElementById("loadScale").onclick = async () => {
     const id = document.getElementById("scaleId").value.trim();
-    if(!id) return;
+    const resultado = document.getElementById("scaleResult");
+
+    if(!id) {
+      mostrarMensagem(resultado,"Informe o identificador da versão.","error");
+      return;
+    }
+
     try {
-      const dados = await chamarRPC("consultar_equipes_escala",{p_escala_versao_id:id});
-      document.getElementById("scaleResult").innerHTML = tabela([
-        {label:"Gira",value:r=>formatarData(r.data_gira)},
+      const dados = await chamarRPC("consultar_equipes_escala",{
+        p_versao_id:id
+      });
+
+      resultado.innerHTML = tabela([
+        {label:"Gira",value:r=>formatarData(r.data_prevista)},
         {label:"Fase",value:r=>r.fase},
-        {label:"Equipe",value:r=>r.equipe},
-        {label:"Integrante",value:r=>r.integrante},
-        {label:"Classificação",value:r=>r.classificacao}
+        {label:"Integrante",value:r=>r.nome_integrante},
+        {label:"Classificação",value:r=>r.classificacao},
+        {label:"Versão",value:r=>r.numero_versao},
+        {label:"Status",value:r=>r.status_versao}
       ],dados);
     } catch(e) {
-      document.getElementById("scaleResult").innerHTML = `<div class="message error">${escapar(e.message)}</div>`;
+      mostrarMensagem(resultado,e.message,"error");
     }
   };
 }
 
+/* APROVAÇÕES */
+async function telaAprovacoes() {
+  const dados = await chamarRPC("consultar_solicitacoes_aprovacao",{
+    p_status:"pendente"
+  });
+
+  document.getElementById("content").innerHTML = `
+    <h1>Aprovações</h1>
+    <p class="description">Solicitações aguardando análise.</p>
+    <div class="panel">
+      ${tabela([
+        {label:"Operação",value:r=>r.codigo_operacao},
+        {label:"Solicitante",value:r=>r.nome_solicitante},
+        {label:"Entidade",value:r=>r.entidade},
+        {label:"Data",value:r=>formatarData(r.criada_em)},
+        {label:"Status",value:r=>r.status}
+      ],dados)}
+    </div>`;
+}
+
+/* NOTIFICAÇÕES */
+async function telaNotificacoes() {
+  const dados = await chamarRPC("consultar_notificacoes_portal");
+
+  document.getElementById("content").innerHTML = `
+    <h1>Notificações</h1>
+    <p class="description">Avisos e atualizações relacionados ao seu acesso.</p>
+    <div class="panel">
+      <button class="secondary" id="readAll">Marcar todas como lidas</button>
+      <div style="margin-top:15px">
+        ${tabela([
+          {label:"Origem",value:r=>r.origem},
+          {label:"Notificação",value:r=>r.titulo || r.mensagem},
+          {label:"Data",value:r=>formatarData(r.criada_em)},
+          {label:"Status",value:r=>r.lida ? "Lida" : "Não lida"}
+        ],dados)}
+      </div>
+    </div>`;
+
+  document.getElementById("readAll").onclick = async () => {
+    try {
+      await chamarRPC("marcar_todas_notificacoes_lidas");
+      await telaNotificacoes();
+    } catch(e) {
+      alert(e.message);
+    }
+  };
+}
+
+/* USUÁRIOS */
 async function telaUsuarios() {
   const dados = await chamarRPC("consultar_usuarios_portal",{
-    p_busca:"",p_incluir_inativos:true
+    p_perfil:null,
+    p_ativo:null
   });
-  document.getElementById("content").innerHTML = `<h1>Usuários e acessos</h1>
+
+  document.getElementById("content").innerHTML = `
+    <h1>Usuários e acessos</h1>
     <p class="description">Consulta administrativa dos usuários cadastrados.</p>
-    <div class="panel">${tabela([
-      {label:"Nome",value:r=>r.nome_exibicao},
-      {label:"Perfil",value:r=>nomePerfil(r.perfil)},
-      {label:"Ativo",value:r=>r.ativo ? "Sim" : "Não"},
-      {label:"Integrante",value:r=>r.integrante_nome || "—"}
-    ],dados)}</div>`;
+    <div class="panel">
+      ${tabela([
+        {label:"Nome",value:r=>r.nome_exibicao},
+        {label:"Perfil",value:r=>nomePerfil(r.perfil)},
+        {label:"Ativo",value:r=>r.ativo ? "Sim" : "Não"},
+        {label:"Integrante",value:r=>r.nome_integrante || "—"},
+        {label:"Cadastro",value:r=>formatarData(r.criado_em)}
+      ],dados)}
+    </div>`;
 }
 
-async function iniciarAplicacao() {
-  await carregarPerfil();
-  document.getElementById("login").classList.add("hidden");
-  document.getElementById("app").classList.remove("hidden");
-  document.getElementById("userName").textContent = perfil.nome_exibicao || "Usuário";
-  document.getElementById("userRole").textContent = nomePerfil(perfil.perfil);
-  montarMenu();
-}
-
+/* LOGIN */
 document.getElementById("loginForm").addEventListener("submit",async e=>{
   e.preventDefault();
+
   const msg = document.getElementById("loginMessage");
   msg.classList.add("hidden");
+
   const email = document.getElementById("email").value.trim();
   const password = document.getElementById("password").value;
-  const {error} = await db.auth.signInWithPassword({email,password});
-  if(error) return mostrarMensagem(msg,error.message,"error");
-  try { await iniciarAplicacao(); }
-  catch(err) {
+
+  const {error} = await db.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  if(error) {
+    mostrarMensagem(msg,error.message,"error");
+    return;
+  }
+
+  try {
+    await iniciarAplicacao();
+  } catch(err) {
     await db.auth.signOut();
-    mostrarMensagem(msg,err.message || "Não foi possível carregar seu perfil.","error");
+    mostrarMensagem(msg,err.message,"error");
   }
 });
 
-document.getElementById("logout").onclick = async ()=>{
-  await db.auth.signOut();
-  perfil = null;
-  document.getElementById("app").classList.add("hidden");
-  document.getElementById("login").classList.remove("hidden");
+/* SOLICITAÇÃO DE RECUPERAÇÃO DE SENHA */
+document.getElementById("forgotPassword").onclick = async () => {
+  const email = document.getElementById("email").value.trim();
+  const msg = document.getElementById("loginMessage");
+
+  if(!email) {
+    mostrarMensagem(msg,"Informe seu e-mail no campo acima.","error");
+    return;
+  }
+
+  const redirectTo = window.location.origin + window.location.pathname;
+
+  const {error} = await db.auth.resetPasswordForEmail(email,{
+    redirectTo
+  });
+
+  if(error) {
+    mostrarMensagem(msg,error.message,"error");
+    return;
+  }
+
+  mostrarMensagem(
+    msg,
+    "Solicitação enviada. Verifique seu e-mail.",
+    "success"
+  );
 };
 
-
-const hashParams = new URLSearchParams(window.location.hash.substring(1));
-const isRecovery = hashParams.get("type") === "recovery";
-
-if (isRecovery) {
-  document.getElementById("login").classList.add("hidden");
-  document.getElementById("recovery").classList.remove("hidden");
-}
-
-document.getElementById("recoveryForm").addEventListener("submit", async (e) => {
+/* RECUPERAÇÃO E DEFINIÇÃO DE NOVA SENHA */
+document.getElementById("recoveryForm").addEventListener("submit",async e=>{
   e.preventDefault();
 
   const senha = document.getElementById("newPassword").value;
   const confirmacao = document.getElementById("confirmPassword").value;
   const msg = document.getElementById("recoveryMessage");
 
-  if (senha.length < 8) {
-    return mostrarMensagem(msg, "A senha deve ter pelo menos 8 caracteres.", "error");
+  if(senha.length < 8) {
+    mostrarMensagem(msg,"A senha deve ter pelo menos 8 caracteres.","error");
+    return;
   }
 
-  if (senha !== confirmacao) {
-    return mostrarMensagem(msg, "As senhas não coincidem.", "error");
+  if(senha !== confirmacao) {
+    mostrarMensagem(msg,"As senhas não coincidem.","error");
+    return;
   }
 
-  const { error } = await db.auth.updateUser({ password: senha });
+  const {data,error} = await db.auth.getSession();
 
-  if (error) {
-    return mostrarMensagem(msg, error.message, "error");
+  if(error || !data.session) {
+    mostrarMensagem(
+      msg,
+      "Link de recuperação inválido ou expirado. Solicite um novo link.",
+      "error"
+    );
+    return;
   }
 
-  mostrarMensagem(msg, "Senha alterada! Você já pode entrar no portal.", "success");
+  const {error:updateError} = await db.auth.updateUser({
+    password:senha
+  });
+
+  if(updateError) {
+    mostrarMensagem(msg,updateError.message,"error");
+    return;
+  }
+
+  mostrarMensagem(
+    msg,
+    "Senha alterada com sucesso. Você já pode entrar no portal.",
+    "success"
+  );
+
   await db.auth.signOut();
-  window.history.replaceState(null, "", window.location.pathname);
-  document.getElementById("recovery").classList.add("hidden");
+
+  window.history.replaceState(
+    null,
+    "",
+    window.location.pathname
+  );
+
+  sessaoRecuperacao = false;
+
+  setTimeout(()=>{
+    document.getElementById("recovery").classList.add("hidden");
+    document.getElementById("login").classList.remove("hidden");
+  },1800);
+});
+
+/* SAIR */
+document.getElementById("logout").onclick = async ()=>{
+  await db.auth.signOut();
+  perfil = null;
+
+  document.getElementById("app").classList.add("hidden");
   document.getElementById("login").classList.remove("hidden");
-});
+};
 
-db.auth.onAuthStateChange(async (event,session)=>{
-  if(event==="SIGNED_IN" && session && !perfil) {
-    try { await iniciarAplicacao(); }
-    catch(e) { console.error(e); }
-  }
-});
-
+/* INICIALIZAÇÃO E DETECÇÃO DO LINK DE RECUPERAÇÃO */
 (async()=>{
-  const {data:{session}} = await db.auth.getSession();
-  if(session) {
-    try { await iniciarAplicacao(); }
-    catch(e) {
+  const hash = new URLSearchParams(
+    window.location.hash.substring(1)
+  );
+
+  const tipo = hash.get("type");
+  const erroURL = hash.get("error_description");
+
+  if(erroURL) {
+    document.getElementById("login").classList.remove("hidden");
+    mostrarMensagem(
+      document.getElementById("loginMessage"),
+      erroURL,
+      "error"
+    );
+    return;
+  }
+
+  if(tipo === "recovery") {
+    sessaoRecuperacao = true;
+
+    document.getElementById("login").classList.add("hidden");
+    document.getElementById("recovery").classList.remove("hidden");
+
+    const {data,error} = await db.auth.getSession();
+
+    if(error || !data.session) {
+      mostrarMensagem(
+        document.getElementById("recoveryMessage"),
+        "Link inválido ou expirado. Solicite uma nova recuperação.",
+        "error"
+      );
+    }
+
+    return;
+  }
+
+  const {data,error} = await db.auth.getSession();
+
+  if(error) {
+    mostrarMensagem(
+      document.getElementById("loginMessage"),
+      error.message,
+      "error"
+    );
+    return;
+  }
+
+  if(data.session) {
+    try {
+      await iniciarAplicacao();
+    } catch(e) {
       await db.auth.signOut();
-      mostrarMensagem(document.getElementById("loginMessage"),e.message,"error");
+      mostrarMensagem(
+        document.getElementById("loginMessage"),
+        e.message,
+        "error"
+      );
     }
   }
 })();
