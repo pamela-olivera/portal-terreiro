@@ -64,6 +64,23 @@ th{color:var(--muted);font-weight:600}
 </head>
 <body>
 
+<section id="recovery" class="hidden">
+  <div class="login-card">
+    <div class="brand">Portal do Terreiro</div>
+    <div class="subtitle">Defina sua nova senha</div>
+    <form id="recoveryForm">
+      <label for="newPassword">Nova senha</label>
+      <input id="newPassword" type="password" minlength="8" required>
+      <label for="confirmPassword">Confirme a nova senha</label>
+      <input id="confirmPassword" type="password" minlength="8" required>
+      <button class="primary" style="width:100%" type="submit">
+        Salvar nova senha
+      </button>
+    </form>
+    <div id="recoveryMessage" class="message hidden"></div>
+  </div>
+</section>
+
 <section id="login">
   <div class="login-card">
     <div class="brand">Portal do Terreiro</div>
@@ -384,6 +401,43 @@ document.getElementById("logout").onclick = async ()=>{
   document.getElementById("app").classList.add("hidden");
   document.getElementById("login").classList.remove("hidden");
 };
+
+
+const hashParams = new URLSearchParams(window.location.hash.substring(1));
+const isRecovery = hashParams.get("type") === "recovery";
+
+if (isRecovery) {
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("recovery").classList.remove("hidden");
+}
+
+document.getElementById("recoveryForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const senha = document.getElementById("newPassword").value;
+  const confirmacao = document.getElementById("confirmPassword").value;
+  const msg = document.getElementById("recoveryMessage");
+
+  if (senha.length < 8) {
+    return mostrarMensagem(msg, "A senha deve ter pelo menos 8 caracteres.", "error");
+  }
+
+  if (senha !== confirmacao) {
+    return mostrarMensagem(msg, "As senhas não coincidem.", "error");
+  }
+
+  const { error } = await db.auth.updateUser({ password: senha });
+
+  if (error) {
+    return mostrarMensagem(msg, error.message, "error");
+  }
+
+  mostrarMensagem(msg, "Senha alterada! Você já pode entrar no portal.", "success");
+  await db.auth.signOut();
+  window.history.replaceState(null, "", window.location.pathname);
+  document.getElementById("recovery").classList.add("hidden");
+  document.getElementById("login").classList.remove("hidden");
+});
 
 db.auth.onAuthStateChange(async (event,session)=>{
   if(event==="SIGNED_IN" && session && !perfil) {
